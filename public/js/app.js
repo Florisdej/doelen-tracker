@@ -65,6 +65,16 @@ function screenshotsHtml(namen) {
   return html`<div class="duimnagels">${namen.map((n) => html`<img src="/screenshots/${n}" data-groot="/screenshots/${n}" alt="Screenshot" loading="lazy">`)}</div>`;
 }
 
+function aantal(n, enkel, meer) {
+  return `${n} ${n === 1 ? enkel : meer}`;
+}
+
+// Vanaf wanneer telt een doel mee in het weekoverzicht: aanmaakdatum,
+// of de eerste check-in als die eerder is.
+function beginVan(doel) {
+  return [doel.aangemaakt, ...doel.checkins.map((c) => c.datum)].filter(Boolean).reduce((a, b) => (a < b ? a : b), '9999-12-31');
+}
+
 function formulierWaarden(form) {
   return Object.fromEntries(new FormData(form).entries());
 }
@@ -97,7 +107,7 @@ function doelKaart(doel) {
       <div class="labels">${labels(doel)}</div>
       <h3>${doel.titel}</h3>
       <dl>
-        <div><dt>Laatste cijfer</dt><dd>${laatste ? html`${cijferBolletjes(laatste.cijfer)} <b>${laatste.cijfer}</b>/5` : '–'}</dd></div>
+        <div><dt>Laatste cijfer</dt><dd>${laatste ? html`${cijferBolletjes(laatste.cijfer)} <span><b>${laatste.cijfer}</b>/5</span>` : '–'}</dd></div>
         <div><dt>Laatste check-in</dt><dd>${laatste ? kort(laatste.datum) : 'nog geen'}</dd></div>
       </dl>
       ${letOp ? html`<p class="waarschuwing">⚠ Nog geen check-in deze week</p>` : html`<p class="goed">✓ Deze week bijgewerkt</p>`}
@@ -265,7 +275,7 @@ async function doelPagina(id) {
     </section>
 
     <section>
-      <h2>Tijdlijn <small>(${tijdlijn.length} check-ins)</small></h2>
+      <h2>Tijdlijn <small>(${aantal(tijdlijn.length, 'check-in', 'check-ins')})</small></h2>
       ${tijdlijn.length ? tijdlijn.map(tijdlijnItem) : html`<p class="leeg">Nog geen check-ins.</p>`}
     </section>`);
 
@@ -344,7 +354,7 @@ async function weekoverzicht() {
     const zondag = telDagenOp(maandag, 6);
     const checkins = nieuwsteEerst(alle.filter((c) => c.datum >= maandag && c.datum <= zondag));
     const metCheckin = new Set(checkins.map((c) => c.doel.id));
-    const zonder = gesorteerd(doelen.filter((d) => d.status === 'actief' && (!d.aangemaakt || d.aangemaakt <= zondag) && !metCheckin.has(d.id)));
+    const zonder = gesorteerd(doelen.filter((d) => d.status === 'actief' && beginVan(d) <= zondag && !metCheckin.has(d.id)));
     weken.push(html`
       <section class="paneel week">
         <h2>${weekLabel(maandag)} ${maandag === huidige ? html`<span class="label lo">deze week</span>` : ''}</h2>
@@ -372,16 +382,16 @@ async function exportPagina() {
   const { doelen } = await api.data();
   const perLo = Object.keys(LO_UITLEG).map((lo) => {
     const lijst = doelen.filter((d) => d.leeruitkomst === lo);
-    const aantal = lijst.reduce((n, d) => n + d.checkins.length, 0);
+    const checkins = lijst.reduce((n, d) => n + d.checkins.length, 0);
     return html`
       <li>
-        <span><b>${LO_UITLEG[lo]}</b><br><small>${lijst.length} doelen, ${aantal} check-ins</small></span>
+        <span><b>${LO_UITLEG[lo]}</b><br><small>${aantal(lijst.length, 'doel', 'doelen')}, ${aantal(checkins, 'check-in', 'check-ins')}</small></span>
         <a class="knop" href="/api/export?lo=${lo}" download>Download .docx</a>
       </li>`;
   });
   const perDoel = gesorteerd(doelen).map((d) => html`
     <li>
-      <span><b>${d.titel}</b> ${labels(d)}<br><small>${d.checkins.length} check-ins · ${STATUS[d.status]}</small></span>
+      <span><b>${d.titel}</b> ${labels(d)}<br><small>${aantal(d.checkins.length, 'check-in', 'check-ins')} · ${STATUS[d.status]}</small></span>
       <a class="knop" href="/api/export?doel=${d.id}" download>Download .docx</a>
     </li>`);
   toon(html`
