@@ -1,0 +1,8 @@
+# Jouw eigen gegevens: nooit naar GitHub
+data/
+
+# Geïnstalleerde pakketten (komen terug met npm install)
+node_modules/
+
+# Rommel van macOS
+.DS_Store
